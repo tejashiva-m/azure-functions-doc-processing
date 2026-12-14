@@ -1,0 +1,6 @@
+# Local demo + tests. The pipeline and harness run without any Azure SDK.
+fastapi
+uvicorn
+pydantic
+pytest
+httpx
