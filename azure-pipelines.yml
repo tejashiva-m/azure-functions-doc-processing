@@ -1,0 +1,78 @@
+# CI/CD via Azure DevOps (the GitHub Actions equivalent is in
+# .github/workflows/ci-cd.yml — the role allows either; both are shown).
+#
+# Before the Deploy stage can succeed against a real Function App:
+#   - create an Azure Resource Manager service connection and set
+#     azureSubscription below to its name
+#   - set functionAppName to the deployed app's name
+# Until then the Deploy stage is a documented placeholder; the Test
+# stage is fully functional as-is.
+
+trigger:
+  branches:
+    include:
+      - main
+
+pr:
+  branches:
+    include:
+      - main
+
+variables:
+  pythonVersion: "3.11"
+  azureSubscription: ""        # TODO: ARM service connection name
+  functionAppName: ""          # TODO: deployed Function App name
+
+stages:
+  - stage: Test
+    displayName: Test
+    jobs:
+      - job: Pytest
+        pool:
+          vmImage: ubuntu-latest
+        steps:
+          - task: UsePythonVersion@0
+            inputs:
+              versionSpec: "$(pythonVersion)"
+          - script: |
+              python -m pip install --upgrade pip
+              pip install -r requirements.txt
+            displayName: Install dependencies
+          - script: python -m pytest tests/ -q
+            displayName: Run tests
+
+  - stage: Deploy
+    displayName: Deploy to Azure Functions
+    dependsOn: Test
+    condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
+    jobs:
+      - deployment: DeployFunctionApp
+        pool:
+          vmImage: ubuntu-latest
+        environment: production
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - task: UsePythonVersion@0
+                  inputs:
+                    versionSpec: "$(pythonVersion)"
+                - script: |
+                    python -m pip install --upgrade pip
+                    pip install -r requirements-azure.txt \
+                      --target=".python_packages/lib/site-packages"
+                  displayName: Install Azure runtime dependencies
+                - task: ArchiveFiles@2
+                  inputs:
+                    rootFolderOrFile: "$(System.DefaultWorkingDirectory)"
+                    includeRootFolder: false
+                    archiveType: zip
+                    archiveFile: "$(Build.ArtifactStagingDirectory)/functionapp.zip"
+                    replaceExistingArchive: true
+                - task: AzureFunctionApp@2
+                  inputs:
+                    azureSubscription: "$(azureSubscription)"
+                    appType: functionAppLinux
+                    appName: "$(functionAppName)"
+                    package: "$(Build.ArtifactStagingDirectory)/functionapp.zip"
+                    runtimeStack: "PYTHON|$(pythonVersion)"
