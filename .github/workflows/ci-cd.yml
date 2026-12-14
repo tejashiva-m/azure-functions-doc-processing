@@ -33,8 +33,10 @@ jobs:
         run: python -m pytest tests/ -q
 
   deploy:
-    # Deploy only from main, only after tests pass.
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    # Deploy only from main, only after tests pass, and only once the
+    # Azure target is configured (variable AZURE_FUNCTIONAPP_NAME set).
+    # Until then the job is skipped rather than failing the run.
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push' && vars.AZURE_FUNCTIONAPP_NAME != ''
     needs: test
     runs-on: ubuntu-latest
     environment: production
