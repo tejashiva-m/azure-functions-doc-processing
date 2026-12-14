@@ -1,0 +1,6 @@
+# Azure deployment only (Function App image). Not required locally:
+# function_app.py and config.py guard these imports and fall back to a
+# local shim / environment variables when the SDK is absent.
+azure-functions
+azure-identity
+azure-keyvault-secrets
