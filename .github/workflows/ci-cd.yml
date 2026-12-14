@@ -1,0 +1,57 @@
+# CI/CD via GitHub Actions (the Azure DevOps equivalent is in
+# azure-pipelines.yml — the role allows either; both are shown).
+#
+# The deploy job only runs on pushes to main and needs two repository
+# settings before it can succeed against a real Function App:
+#   - variable AZURE_FUNCTIONAPP_NAME  (the deployed app's name)
+#   - secret   AZURE_FUNCTIONAPP_PUBLISH_PROFILE
+#     (download from the Function App > Overview > Get publish profile)
+# Until those exist the deploy job is a documented placeholder; the
+# test job is fully functional as-is. For production, prefer OIDC
+# federated credentials (azure/login) over a publish profile.
+name: CI/CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+      - name: Run tests
+        run: python -m pytest tests/ -q
+
+  deploy:
+    # Deploy only from main, only after tests pass.
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    needs: test
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install Azure runtime dependencies into the package
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-azure.txt \
+            --target=".python_packages/lib/site-packages"
+      - name: Deploy to Azure Functions
+        uses: Azure/functions-action@v1
+        with:
+          app-name: ${{ vars.AZURE_FUNCTIONAPP_NAME }}
+          package: .
+          publish-profile: ${{ secrets.AZURE_FUNCTIONAPP_PUBLISH_PROFILE }}
