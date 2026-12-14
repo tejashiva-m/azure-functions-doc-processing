@@ -1,0 +1,1 @@
+{"IsEncrypted":false,"Values":{"AzureWebJobsStorage":"UseDevelopmentStorage=true","FUNCTIONS_WORKER_RUNTIME":"python","INCOMING_CONTAINER":"incoming","KEY_VAULT_URL":"","PROCESSED_CONTAINER":"processed","PROCESS_QUEUE":"process-document","SEARCH_ENDPOINT":"","STORAGE_ACCOUNT_NAME":""}}
